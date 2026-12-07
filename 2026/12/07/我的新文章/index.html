@@ -4,19 +4,21 @@
   <meta charset="utf-8">
   
   
-  <title>我的新文章 | 即将退休程序员</title>
+  <title>分包加载：import 和 import()，import()和defineAsyncComp | 即将退休程序员</title>
   <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-  <meta name="description" content="一个即将退休的程序员的博客">
+  <meta name="description" content="在我们项目中使用yarn dev build之后都会把我们的源码打包成dist，dist下面的js文件夹保存着我们写的业务代码以及第三方框架的依赖代码，第三方的依赖代码一般会有vendors标志， 第三方框架的源码一般会包含核心框架vue等，UI 组件库与样式库Element Plus等，工具函数库Lodsh，国际化与状态管理vue-i18n等，等还有其他第三方。这是基于Webpack 打包的情况">
 <meta property="og:type" content="article">
-<meta property="og:title" content="我的新文章">
+<meta property="og:title" content="分包加载：import 和 import()，import()和defineAsyncComp">
 <meta property="og:url" content="https://searchilluminant.github.io/git-demon/2026/12/07/%E6%88%91%E7%9A%84%E6%96%B0%E6%96%87%E7%AB%A0/index.html">
 <meta property="og:site_name" content="即将退休程序员">
-<meta property="og:description" content="一个即将退休的程序员的博客">
+<meta property="og:description" content="在我们项目中使用yarn dev build之后都会把我们的源码打包成dist，dist下面的js文件夹保存着我们写的业务代码以及第三方框架的依赖代码，第三方的依赖代码一般会有vendors标志， 第三方框架的源码一般会包含核心框架vue等，UI 组件库与样式库Element Plus等，工具函数库Lodsh，国际化与状态管理vue-i18n等，等还有其他第三方。这是基于Webpack 打包的情况">
 <meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="c:\Users\ouhl\AppData\Roaming\Typora\typora-user-images\1796610349862.png">
 <meta property="article:published_time" content="2026-12-07T02:07:08.000Z">
-<meta property="article:modified_time" content="2026-12-07T02:07:08.786Z">
+<meta property="article:modified_time" content="2026-12-07T02:26:48.600Z">
 <meta property="article:author" content="John Doe">
 <meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="c:\Users\ouhl\AppData\Roaming\Typora\typora-user-images\1796610349862.png">
   
     <link rel="alternate" href="/git-demon/atom.xml" title="即将退休程序员" type="application/atom+xml">
   
@@ -87,7 +89,7 @@
         
   
     <h1 class="p-name article-title" itemprop="headline name">
-      我的新文章
+      分包加载：import 和 import()，import()和defineAsyncComp
     </h1>
   
 
@@ -95,11 +97,519 @@
     
     <div class="e-content article-entry" itemprop="articleBody">
       
-        
+        <p>在我们项目中使用yarn dev build之后都会把我们的源码打包成dist，dist下面的js文件夹保存着我们写的业务代码以及第三方框架的依赖代码，第三方的依赖代码一般会有vendors标志， 第三方框架的源码一般会包含核心框架vue等，UI 组件库与样式库Element Plus等，工具函数库Lodsh，国际化与状态管理vue-i18n等，等还有其他第三方。这是基于Webpack 打包的情况，Vite它会把不同第三方库按需拆分成多个小文件（比如 index-xxx.js，或者直接以库的名字命名如 element-plus-xxx.js），而不是全都塞进一个巨大的 vendor.js 里。但这背后的抽离第三方缓存的理念，和 Webpack 是完全一致的。‘</p>
+<p><img src="C:\Users\ouhl\AppData\Roaming\Typora\typora-user-images\1796610349862.png" alt="1796610349862"></p>
+<p><strong>一、为什么要打包出来分那么多包，而不是一个包即可？</strong></p>
+<p>把代码分成多个小包（在工程化里叫 Code Splitting &#x2F; 代码分割），核心目的只有一个：为了极致的“加载速度”和“缓存利用率”。如果所有代码（你的业务代码 + Vue + Element Plus + ECharts 图表）全被打包进一个巨大的 app.js（可能有 10MB），用户打开网页时就会面临灾难性的体验。分成多个小包有以下<strong>优势</strong>：</p>
+<p><strong>1. 加快首屏加载速度（按需加载）</strong></p>
+<p>假设你的系统里有一个极其庞大的“数据可视化大屏”页面，用到了 ECharts（约 1MB 大小）。</p>
+<p>**如果不分包：**用户哪怕只是去登录页输入个账号密码，浏览器也必须把这 1MB 的 ECharts 代码全部下载完，才能显示登录框。首屏白屏时间极长。</p>
+<p>**如果分包：**打包工具把 ECharts 单独打成一个包（echarts-hash.js）。用户打开登录页时，只下载几百 KB 的基础包；只有当他真正点击“进入大屏”时，浏览器才去下载这 1MB 的 ECharts 包。这就叫按需加载。</p>
+<p><strong>2. 最大化利用浏览器缓存（节省流量）</strong></p>
+<p>浏览器对 JS 文件的缓存是基于文件名（Hash）的。</p>
+<p>**不分包：**所有代码挤在一个 app.js 里。你今天只改了业务代码里的一个按钮颜色，整个文件的 Hash 变了，变成 app-new.js。用户再次访问，必须重新下载完整的 10MB。</p>
+<p>**分包：**打包工具把第三方库（Vue、Axios、UI库）抽离成 vendor-hash.js，你的代码变成 app-hash.js。</p>
+<p>当你修改了业务代码时：</p>
+<ul>
+<li><ul>
+<li>app-hash.js</li>
+</ul>
+</li>
+</ul>
+<p> 名字变了，用户重新下载（可能只有 500KB）。</p>
+<ul>
+<li><ul>
+<li>vendor-hash.js</li>
+</ul>
+</li>
+</ul>
+<p> 的名字完全没变，浏览器直接从本地缓存读取（0 秒，0 流量）。</p>
+<p><strong>3. 并发下载（网络请求的优势）</strong></p>
+<p>现代浏览器（HTTP&#x2F;1.1 或 HTTP&#x2F;2）支持同时并发下载多个文件。</p>
+<p>把 10MB 拆成 5 个 2MB 的小包同时下载，通常比单线程下载一个 10MB 的大包要快得多。</p>
+<p><strong>4. 避免“牵一发而动全身”（发版更平滑）</strong></p>
+<p>如果系统很大，不分包的话，每次改一个错别字，用户都要重新下载全量代码。分包后，核心框架和稳定工具（Vendors）几乎永远不需要重新下载，用户的页面刷新体验会非常丝滑。</p>
+<p>注意：也并不是包越小越好</p>
+<p><strong>2.怎么在打包的时候让这些包分成一个个小包？</strong></p>
+<p>在打包时把代码分成一个个小包，主要靠代码里写动态 import()，以及配置打包工具（如 Vite&#x2F;Webpack）的分包规则。这需要两头配合，不能只靠工具自动完成。</p>
+<p> <strong>第一招：从代码入手（告诉工具哪里要切）</strong></p>
+<p>打包工具只会根据你的写法来判断。想让页面或大组件独立成包，就得用 () &#x3D;&gt; import(…) 这种动态导入语法。</p>
+<p>\1. 路由懒加载（最基础、最见效）</p>
+<p>在 Vue Router 里，把 component 从直接引用改成箭头函数：</p>
+<p>&#x2F;&#x2F; 不要这样写（全打进主包） &#x2F;&#x2F; import User from ‘..&#x2F;views&#x2F;User.vue’ &#x2F;&#x2F; { path: ‘&#x2F;user’, component: User }  &#x2F;&#x2F; 改成这样（自动切出 User-xxxx.js） { path: ‘&#x2F;user’, component: () &#x3D;&gt; import(‘..&#x2F;views&#x2F;User.vue’) }</p>
+<p>这样，用户访问 &#x2F;user 时才会去下载对应的包。</p>
+<p>\2. 大组件异步加载</p>
+<p>对于首屏不需要立刻显示的弹窗、图表等，用 defineAsyncComponent 包裹，defineAsyncComponent函数用于分包</p>
+<p>import { defineAsyncComponent } from ‘vue’ const HeavyChart &#x3D; defineAsyncComponent(() &#x3D;&gt; import(‘.&#x2F;HeavyChart.vue’))</p>
+<p>这会让 </p>
+<p>HeavyChart.vue 单独成包，只有真正渲染它时才下载。</p>
+<p><strong>第二招：从配置入手（告诉工具怎么切）</strong></p>
+<p>代码里的 import() 是“切点”，但像 vue、element-plus 这些第三方库，默认还是会混在一起。手动配置可以让它们独立出来，利用浏览器长期缓存。</p>
+<p>如果你用 Vite（Vue 3 默认）</p>
+<p>在 vite.config.ts 里配置 manualChunks：</p>
+<p>export default defineConfig({   build: {     rollupOptions: {       output: {         manualChunks(id) {           &#x2F;&#x2F; 把所有 node_modules 里的第三方库，统一抽成一个 vendor 包           if (id.includes(‘node_modules’)) {             return ‘vendor’           }         }       }     }   } })</p>
+<p>这样 </p>
+<p>vendor-xxxx.js 就只会包含 </p>
+<p>vue、</p>
+<p>axios 等，业务代码改了，这个包的名字不会变，用户浏览器直接走缓存。</p>
+<p><strong>顺序</strong></p>
+<ol>
+<li>先改路由</li>
+</ol>
+<p>：把所有页面的 component 换成 () &#x3D;&gt; import(…)。这是收益最大的一步。</p>
+<ol>
+<li>再抽大组件</li>
+</ol>
+<p>：把图表、富文本、大弹窗用 defineAsyncComponent 包起来。</p>
+<ol>
+<li>最后配 Vite</li>
+</ol>
+<p>：用 manualChunks 把 node_modules 抽成 vendor，让第三方库走缓存。</p>
+<ol>
+<li>跑一次 build</li>
+</ol>
+<p>：看 dist&#x2F;assets 里是不是多出了很多带名字的小文件，就说明切成功了。</p>
+<p><strong>3.什么时候用defineAsyncComponent ，什么时候用import()</strong></p>
+<ul>
+<li>import()</li>
+</ul>
+<p> 是 JavaScript 的底层语法（负责去拉取网络资源）。</p>
+<ul>
+<li>defineAsyncComponent</li>
+</ul>
+<p> 是 Vue 提供的封装函数（负责处理 UI 状态，底层调用了 import()）</p>
+<p>“使用场景口诀”</p>
+<p><strong>场景 A：在 Vue Router 里配置路由 ➡️ 只用 import()</strong></p>
+<p>Vue Router 在底层已经帮你处理好了异步加载的逻辑，你不需要也不应该在外面套 defineAsyncComponent。</p>
+<p>&#x2F;&#x2F; 路由配置里，直接写 import() { path: ‘&#x2F;user’, component: () &#x3D;&gt; import(‘..&#x2F;views&#x2F;User.vue’) }</p>
+<p><strong>✅ 场景 B：在组件（.vue 文件）里异步加载某个子组件 ➡️ 必须用 defineAsyncComponent</strong></p>
+<p>如果在 setup 里写 import()，它返回的是个 Promise，Vue 模板不认。必须套上 defineAsyncComponent 才能渲染，并且能展示 Loading 状态。</p>
+<p>import { defineAsyncComponent } from ‘vue’ &#x2F;&#x2F; 在组件里，必须套一层 defineAsyncComponent const HeavyChart &#x3D; defineAsyncComponent(() &#x3D;&gt; import(‘.&#x2F;HeavyChart.vue’)) </p>
+<p><strong>❌ 错误场景：在组件里直接写 const A &#x3D; () &#x3D;&gt; import(…)</strong></p>
+<p> <strong>终极总结（一句话记住）</strong></p>
+<ul>
+<li>路由（Vue Router）</li>
+</ul>
+<p> 负责页面级别的跳转，用它自带的 () &#x3D;&gt; import()。</p>
+<ul>
+<li>组件（Vue Component）</li>
+</ul>
+<p> 负责页面里的 UI 模块，用它专用的 defineAsyncComponent(() &#x3D;&gt; import())。</p>
+<p><strong>4.import 和 import() 到底有什么区别？</strong></p>
+<p>这俩长得像，但本质上是两个完全不同的东西。</p>
+<p><strong>1. import（静态引入）</strong></p>
+<ul>
+<li>长相</li>
+</ul>
+<p>：import User from ‘.&#x2F;User.vue’</p>
+<ul>
+<li>特点</li>
+</ul>
+<p>：必须写在文件的最顶端。</p>
+<ul>
+<li>何时执行</li>
+</ul>
+<p>：在打包的时候。Vite&#x2F;Webpack 在编译代码时，看到 import，就会直接把这个文件的所有代码“复制粘贴”进一个大包里。</p>
+<ul>
+<li>结果</li>
+</ul>
+<p>：导致首屏包极大，用户一打开网页就得下载全部内容。</p>
+<p><strong>2. import()（动态引入）</strong></p>
+<ul>
+<li>长相</li>
+</ul>
+<p>：import(‘.&#x2F;User.vue’)</p>
+<ul>
+<li>特点</li>
+</ul>
+<p>：是个函数，可以写在任何地方（比如写在 if 里面，或者按钮点击事件里）。</p>
+<ul>
+<li>何时执行</li>
+</ul>
+<p>：在浏览器运行的时候。当代码真正执行到这一行，浏览器才去服务器上拉取文件。</p>
+<ul>
+<li>结果</li>
+</ul>
+<p>：返回值是一个 Promise（因为网络请求需要时间）。</p>
+<ul>
+<li>对打包工具的影响</li>
+</ul>
+<p>：打包工具看到 import()，就会把这个文件单独抽成一个独立的 JS 文件，不会塞进主包里。</p>
+<p><strong>5.为什么有时候需要 defineAsyncComponent？</strong></p>
+<p>既然路由里可以用 </p>
+<p>() &#x3D;&gt; import()，那我在普通的 Vue 组件里能不能也这么写？</p>
+<p>&#x2F;&#x2F; 在普通的 .vue 文件里 const MyChart &#x3D; () &#x3D;&gt; import(‘.&#x2F;MyChart.vue’) </p>
+<p>不行！ 因为 import() 返回的是个 Promise。Vue Router 自己底层做了处理，认识 Promise；但 Vue 的模板引擎不认识，它需要一个真实的组件对象。</p>
+<p>所以，在普通组件里，必须用 defineAsyncComponent 把 import() 包起来，告诉 Vue：“你稍等一下，这是一个正在下载的组件，下载完你再渲染。”</p>
+<p>import { defineAsyncComponent } from ‘vue’ &#x2F;&#x2F; 这样 Vue 模板才认识 <MyChart /> const MyChart &#x3D; defineAsyncComponent(() &#x3D;&gt; import(‘.&#x2F;MyChart.vue’)) </p>
+<p>6.那我是不是可以把下面的import全部改成defineAsyncComponent？</p>
+<p>import { useI18n } from “vue-i18n”; import { ref, reactive, inject, onMounted, toRefs, onBeforeUnmount, onUnmounted, watch, computed } from “vue”; import router from “@&#x2F;router”; import AmChangPassword from “.&#x2F;chang_password.vue”; import { UserStore } from “..&#x2F;store&#x2F;user”; import { ElMessage } from “element-plus”; import moment from “moment”; &#x2F;&#x2F;时间格式插件 import { closeWS } from “@&#x2F;utils&#x2F;socket”; import { deviceStatusStore } from “..&#x2F;store&#x2F;device”; import { MainStore } from “..&#x2F;store&#x2F;main”; import useCurrentInstance from “@&#x2F;utils&#x2F;useCurrentInstance”; import passwordUpdateTip from “.&#x2F;passwordUpdateTip.vue”; import config from “@&#x2F;utils&#x2F;config”; import { usePermission } from “@&#x2F;hooks&#x2F;use_Permission”; </p>
+<p>绝对不是！千万别全改！</p>
+<p>如果你把上面这些 import 全都改成 defineAsyncComponent，你的项目会直接崩溃，或者启动速度反而变慢。</p>
+<p>你必须严格区分：哪些是“UI 组件”，哪些是“纯工具&#x2F;代码逻辑”。defineAsyncComponent 只能用来引入 .vue 文件，不能用来引入 .ts &#x2F; .js 的工具函数。</p>
+<p> <strong>第一类：绝对不能改的（JS 工具、状态库、插件）</strong></p>
+<p>这些是纯逻辑代码，不是 UI 界面，必须老老实实用 import。</p>
+<ol>
+<li>Vue 核心库</li>
+</ol>
+<p>：import { ref, reactive, computed } from “vue”</p>
+<ul>
+<li><ul>
+<li>（废话，没 Vue 就没法跑）</li>
+</ul>
+</li>
+</ul>
+<ol>
+<li>第三方工具</li>
+</ol>
+<p>：import moment from “moment”、import { ElMessage } from “element-plus”</p>
+<ul>
+<li><ul>
+<li>（你是用它的方法，不是渲染它的组件，改不了）</li>
+</ul>
+</li>
+</ul>
+<ol>
+<li>状态管理 Store</li>
+</ol>
+<p>：UserStore、deviceStatusStore、MainStore</p>
+<ul>
+<li><ul>
+<li>（Pinia 状态库需要一开始就同步加载好，异步加载会导致数据乱套）</li>
+</ul>
+</li>
+</ul>
+<ol>
+<li>路由、配置、Socket、Hooks</li>
+</ol>
+<p>：router、config、closeWS、usePermission、useCurrentInstance</p>
+<ul>
+<li><ul>
+<li>（这是底层基建，必须优先加载）</li>
+</ul>
+</li>
+</ul>
+<ol>
+<li>i18n</li>
+</ol>
+<p>：import { useI18n } from “vue-i18n”</p>
+<ul>
+<li><ul>
+<li>（国际化字典必须立刻准备好）</li>
+</ul>
+</li>
+</ul>
+<p> <strong>第一类：绝对不能改的（JS 工具、状态库、插件）</strong></p>
+<p>这些是纯逻辑代码，不是 UI 界面，必须老老实实用 import。</p>
+<ol>
+<li>Vue 核心库</li>
+</ol>
+<p>：import { ref, reactive, computed } from “vue”</p>
+<ul>
+<li><ul>
+<li>（废话，没 Vue 就没法跑）</li>
+</ul>
+</li>
+</ul>
+<ol>
+<li>第三方工具</li>
+</ol>
+<p>：import moment from “moment”、import { ElMessage } from “element-plus”</p>
+<ul>
+<li><ul>
+<li>（你是用它的方法，不是渲染它的组件，改不了）</li>
+</ul>
+</li>
+</ul>
+<ol>
+<li>状态管理 Store</li>
+</ol>
+<p>：UserStore、deviceStatusStore、MainStore</p>
+<ul>
+<li><ul>
+<li>（Pinia 状态库需要一开始就同步加载好，异步加载会导致数据乱套）</li>
+</ul>
+</li>
+</ul>
+<ol>
+<li>路由、配置、Socket、Hooks</li>
+</ol>
+<p>：router、config、closeWS、usePermission、useCurrentInstance</p>
+<ul>
+<li><ul>
+<li>（这是底层基建，必须优先加载）</li>
+</ul>
+</li>
+</ul>
+<ol>
+<li>i18n</li>
+</ol>
+<p>：import { useI18n } from “vue-i18n”</p>
+<ul>
+<li><ul>
+<li>（国际化字典必须立刻准备好）</li>
+</ul>
+</li>
+</ul>
+<p><strong>第三类：看情况改的（有条件依赖）</strong></p>
+<ul>
+<li><p>onMounted, onBeforeUnmount, watch, toRefs, inject</p>
+</li>
+<li><ul>
+<li>（这是 Vue 的生命周期和 API，绝对不能用 defineAsyncComponent 包，只能 import）</li>
+</ul>
+</li>
+</ul>
+<p><strong>6.行业内一般哪些情况会分包</strong></p>
+<p>在行业内的真实工程实践中，分包（Code Splitting）并不是靠程序员凭感觉去拆的，而是有一套约定俗成的规则和最佳实践。</p>
+<p>一般公司里的项目，主要会在以下 5 种核心场景 下进行分包：</p>
+<p><strong>1. 路由级别分包（必做，最基础）</strong></p>
+<p>这是所有现代前端项目的标配。只要是用 Vue Router 或 React Router，所有的页面级组件必须做路由懒加载。</p>
+<ul>
+<li>规则</li>
+</ul>
+<p>：哪怕这个页面很小，也要单独分一个包。因为用户通常只会访问系统的某几个模块（比如他只负责“设备管理”，不负责“系统设置”）。</p>
+<ul>
+<li>收益</li>
+</ul>
+<p>：把不同业务模块彻底隔离，用户访问哪个模块，就只下载哪个模块的代码。</p>
+<ul>
+<li>代码</li>
+</ul>
+<p>：component: () &#x3D;&gt; import(‘@&#x2F;views&#x2F;User.vue’)</p>
+<p><strong>2. 第三方依赖抽离（Vendor 分包，必做）</strong></p>
+<p>把 node_modules 里的代码和你的业务代码彻底分开。</p>
+<ul>
+<li>规则</li>
+</ul>
+<p>：Vue、React、Element Plus、Axios 等基础库，抽成一个或几个 vendor.js。</p>
+<ul>
+<li>收益</li>
+</ul>
+<p>：这是为了利用浏览器缓存。基础库通常几个月都不更新，你把它们单独抽出来，每次发版只有你的业务代码变了，用户再次访问时，基础库直接从浏览器本地读，秒开。</p>
+<ul>
+<li>代码</li>
+</ul>
+<p>：配置 manualChunks。</p>
+<p><strong>3. 巨型组件&#x2F;依赖的“按需加载”（进阶）</strong></p>
+<p>行业里最怕的就是“体积刺客”。只要某个组件引入了特别重的第三方库，就必须把它拆分出去。</p>
+<ul>
+<li>典型场景</li>
+</ul>
+<p>：</p>
+<ul>
+<li><ul>
+<li>数据图表（ECharts）</li>
+</ul>
+</li>
+</ul>
+<p>：往往几百 KB。</p>
+<ul>
+<li><ul>
+<li>富文本编辑器</li>
+</ul>
+</li>
+</ul>
+<p>（WangEditor、Quill）：极大。</p>
+<ul>
+<li><ul>
+<li>代码编辑器</li>
+</ul>
+</li>
+</ul>
+<p>（Monaco Editor）：动辄几 MB。</p>
+<ul>
+<li><ul>
+<li>地图</li>
+</ul>
+</li>
+</ul>
+<p>（高德、百度、Leaflet）。</p>
+<ul>
+<li><ul>
+<li>PDF&#x2F;视频预览插件</li>
+</ul>
+</li>
+</ul>
+<p>。</p>
+<ul>
+<li>规则</li>
+</ul>
+<p>：这些组件如果不在首屏立刻展示（比如是一个弹窗、一个折叠面板），全部用 defineAsyncComponent 拆出去。</p>
+<p><strong>4. 非核心业务的弹窗&#x2F;抽屉（体验优化）</strong></p>
+<p>在后台管理系统中，经常会有很多巨复杂的表单弹窗（比如“新增商品”弹窗，里面有几十个字段、各种联动）。</p>
+<ul>
+<li>规则</li>
+</ul>
+<p>：即使它不依赖第三方大库，如果表单逻辑很重，行业里也会把它拆出去。等用户点击“新增”按钮时，再下载这个弹窗的代码。</p>
+<ul>
+<li>收益</li>
+</ul>
+<p>：保证列表页首屏加载极快。</p>
+<p><strong>5. 大文件或特定格式的资源（静态资源分包）</strong></p>
+<ul>
+<li>场景</li>
+</ul>
+<p>：比如系统里有一个“下载帮助文档”的页面，里面用到了几百 KB 的 PDF 文件；或者有些页面依赖特定的字体文件、WebAssembly 文件。</p>
+<ul>
+<li>规则</li>
+</ul>
+<p>：这些资源一般不被打进 JS 里，而是作为独立资源，在用户真正请求时再去网络拉取。</p>
+<ol>
+<li>首屏法则”</li>
+</ol>
+<p>：不管多大、多复杂的项目，保证首屏只加载“框架 + 首屏可见的 UI + 路由壳子”，总大小尽量控制在 500KB 以内（Gzip 压缩前）。</p>
+<ol>
+<li>“HTTP 请求阈值”</li>
+</ol>
+<p>：千万不要切得太碎（比如一个项目切出 200 个 JS 文件），否则浏览器并发请求会有瓶颈。现代打包工具（Webpack&#x2F;Vite）都有自动配置，如果拆出来的小包太多，它们会自动把小包合并成大包。</p>
+<p><strong>7.分包之后怎么判断是不是加载变快了？</strong></p>
+<p>在工程化中，判断分包后是否真的变快了，不能靠“我感觉”或者“在我的高配电脑上跑得挺快”，而是要看真实的性能指标。</p>
+<p>业内一般通过以下 四个步骤 来科学验证分包效果：</p>
+<p><strong>第一步：看“产物清单”（Build 报告）</strong></p>
+<p>运行 npm run build 后，看终端输出的文件列表（或者用 rollup-plugin-visualizer 插件生成可视化图表）。</p>
+<ul>
+<li>看什么</li>
+</ul>
+<p>：首屏入口文件（如 index-hash.js）的体积是不是变小了？是不是多出了很多业务页面&#x2F;弹窗的小 .js 文件？</p>
+<ul>
+<li>合格标准</li>
+</ul>
+<p>：原本一个 3MB 的大包，现在变成了一个 500KB 的主包 + 几十个几十 KB 的小包。</p>
+<p><strong>第二步：看浏览器的“网络面板”（Network）</strong></p>
+<p>这是最直接的手段。打开浏览器的 F12 开发者工具，切到 Network（网络） 面板，勾选 Disable cache（禁用缓存），刷新页面。</p>
+<ul>
+<li>看什么</li>
+</ul>
+<p>：</p>
+<ul>
+<li><ol>
+<li>首屏请求数</li>
+</ol>
+</li>
+</ul>
+<p>：页面刚加载时，只请求了主包（App.js）和核心依赖（Vendor.js），没有请求图表、弹窗的代码。</p>
+<ul>
+<li><ol>
+<li>触发按需加载</li>
+</ol>
+</li>
+</ul>
+<p>：当你点击“打开弹窗”或“切换页面”时，观察 Network 面板，是不是突然多了一个 .js 请求被下载下来。</p>
+<ul>
+<li><ol>
+<li>体积变化</li>
+</ol>
+</li>
+</ul>
+<p>：看底部状态栏，首屏总下载体积（Transferred）是不是从几 MB 降到了几百 KB。</p>
+<p><strong>第三步：看“真实用户的核心指标”（性能面板 Performance &#x2F; Lighthouse）</strong></p>
+<p>在浏览器的 Lighthouse 或 Performance（性能） 面板跑一次测试。分包主要改善以下两个指标：</p>
+<ul>
+<li>FCP (First Contentful Paint - 首次内容绘制)</li>
+</ul>
+<p>：用户看到第一个字&#x2F;画面的时间。分包后，这个时间应该大幅提前。</p>
+<ul>
+<li>LCP (Largest Contentful Paint - 最大内容绘制)</li>
+</ul>
+<p>：首屏主图&#x2F;主内容加载完的时间。因为主包变小了，LCP 应该变快。</p>
+<ul>
+<li>TBT (Total Blocking Time - 总阻塞时间)</li>
+</ul>
+<p>：因为下载的 JS 少了，浏览器解析 JS 的时间变短了，页面可交互的时间会提前。</p>
+<p><strong>第四步：看“缓存命中率”（针对二次访问）</strong></p>
+<p>这是分包最核心的意义。按 F12，取消勾选 Disable cache，然后刷新页面（或者点进另一个需要懒加载的页面）。</p>
+<ul>
+<li>看什么</li>
+</ul>
+<p>：你的 vendor.js（第三方库）在 Network 面板中的 Size 那一列，应该显示为 (memory cache) 或 (disk cache)（而不是具体的 KB 数）。</p>
+<ul>
+<li>意味着什么</li>
+</ul>
+<p>：浏览器直接从本地硬盘读取了这几百 KB 的代码，耗时 0毫秒。这说明你的第三方抽离（Vendor 分包）非常成功。</p>
+<p>8.行业内经常使用分包功能吗，一般什么项目或者什么场景下会用到？</p>
+<p>其实，只要是一个稍微有点规模、在现代前端工程化体系下开发的 Web 项目，分包（Code Splitting）都是“标配”和“基操”，而不是什么高级技巧。如果你不配分包，项目稍微大一点，打包出来的文件就会大得离谱，连公司的测试环境都跑不动。</p>
+<p>微信小游戏对分包有极致追求，是因为它有严格的物理限制（主包不能超过 4MB，否则连代码都传不上去）。而 Web 端的限制是用户的耐心（超过 3 秒打不开，用户就跑了）。</p>
+<p>以下是行业内必须使用分包的常见项目类型和核心场景：</p>
+<p><strong>1. 中大型中后台管理系统（如你正在做的保伦电子系统）</strong></p>
+<p>场景：这类系统通常有几十上百个菜单页面，功能极其庞大。用户登录进去，可能只用“设备管理”和“报警日志”，一辈子都不会点开“系统底层配置”。</p>
+<ul>
+<li>做法</li>
+</ul>
+<p>：基于路由的分包（路由懒加载）。</p>
+<ul>
+<li>效果</li>
+</ul>
+<p>：首屏只下载登录页和首页框架（可能就几百 KB）。用户点哪个菜单，才去下载哪个页面的代码。如果全部打包在一起，首屏可能要下载十几 MB，直接卡死。</p>
+<p><strong>2. 大型电商 &#x2F; 复杂活动页（如淘宝、京东、拼多多）</strong></p>
+<p>场景：一个商品详情页，包含了基础信息、图文详情、推荐商品、评价列表、甚至视频。</p>
+<ul>
+<li>做法</li>
+</ul>
+<p>：基于交互的分包。</p>
+<ul>
+<li>效果</li>
+</ul>
+<p>：用户打开页面，先只加载最核心的商品图片和价格。当用户向下滑动到“评价”区域，或者点击“查看大图”时，才通过 defineAsyncComponent 去下载评价组件或大图预览组件的代码。</p>
+<p><strong>3. 包含“巨型第三方库”的应用（图表、编辑器、地图）</strong></p>
+<p>场景：只要你的项目里引入了 ECharts、富文本编辑器、高德&#x2F;百度地图、PDF 预览器。</p>
+<ul>
+<li>做法</li>
+</ul>
+<p>：第三方库剥离。</p>
+<ul>
+<li>效果</li>
+</ul>
+<p>：哪怕整个项目只有这一个图表页面，也必须把 ECharts（约 1MB）单独拆出去。确保首页绝对不加载它。</p>
+<p><strong>4. 多端复用 &#x2F; 跨平台的大型项目（如 Monorepo）</strong></p>
+<p>场景：公司有一套庞大的底层组件库，或者多个业务线共用一套代码。</p>
+<ul>
+<li>做法</li>
+</ul>
+<p>：基于 Vendor（第三方依赖）和公共组件的智能分包。</p>
+<ul>
+<li>效果</li>
+</ul>
+<p>：把大家都用的公共代码（如公共 UI 组件、公共工具函数）抽离成 chunk-common.js。这样不仅单个项目跑得快，浏览器缓存也能最大化利用。</p>
+<p><strong>5. 低频操作模块</strong></p>
+<p>场景：软件里的“关于我们”、“帮助文档下载”、“系统授权注册”、“高级设置”等。</p>
+<ul>
+<li>做法</li>
+</ul>
+<p>：全部用 defineAsyncComponent 或 import() 包起来。</p>
+<ul>
+<li>效果</li>
+</ul>
+<p>：99% 的用户可能永远不会点这些按钮，那就别让他们为这 1% 的功能付出加载时间。</p>
+<hr>
+<p><strong>💡 附赠：微信小游戏为什么那么追求极致分包？</strong></p>
+<p>你提到小游戏，这是个特例。微信小游戏的分包逻辑和 Web 端有点不一样：</p>
+<ul>
+<li>物理死线</li>
+</ul>
+<p>：微信规定主包最大 4MB，总包最大 20MB。超过 4MB，代码根本传不上去。</p>
+<ul>
+<li>启动速度</li>
+</ul>
+<p>：小游戏（尤其是基于 Cocos、Laya 等引擎的）启动时，需要把引擎代码、首屏资源全部加载完，如果主包太大，用户要盯着微信的“跳一跳”启动画面等半天。</p>
+<ul>
+<li>策略</li>
+</ul>
+<p>：所以小游戏分包极其变态，往往第一关的代码在主包，第二关、第三关、甚至不同游戏模式的代码，全部分在子包里，等用户打通第一关，后台偷偷下载第二关的包。</p>
+<p><strong>总结</strong></p>
+<ul>
+<li>Web 端</li>
+</ul>
+<p>：分包是为了首屏快、走缓存、防卡死。现代脚手架（Vite&#x2F;Webpack）其实已经帮你自动做了很多（比如生产环境自动压缩、自动抽离 Vendor）。</p>
+<ul>
+<li>你的项目</li>
+</ul>
+<p>：这个 Electron + Vue 系统，由于要在本地电脑长期运行，首屏加载速度 + 本地缓存极其重要。你把路由懒加载配好，把修改密码、图表等大弹窗用 defineAsyncComponent 拆出去，就已经达到了行业及格线以上的水平。不用过度焦虑！</p>
+
       
     </div>
     <footer class="article-footer">
-      <a data-url="https://searchilluminant.github.io/git-demon/2026/12/07/%E6%88%91%E7%9A%84%E6%96%B0%E6%96%87%E7%AB%A0/" data-id="cuidJUEeaCxOXCSEuejHb0l0U" data-title="我的新文章" class="article-share-link"><span class="fa fa-share">分享</span></a>
+      <a data-url="https://searchilluminant.github.io/git-demon/2026/12/07/%E6%88%91%E7%9A%84%E6%96%B0%E6%96%87%E7%AB%A0/" data-id="cuidGkiAQTZUyhb-xRA-FAL0B" data-title="分包加载：import 和 import()，import()和defineAsyncComp" class="article-share-link"><span class="fa fa-share">分享</span></a>
       
       
       
@@ -164,7 +674,7 @@
       <ul>
         
           <li>
-            <a href="/git-demon/2026/12/07/%E6%88%91%E7%9A%84%E6%96%B0%E6%96%87%E7%AB%A0/">我的新文章</a>
+            <a href="/git-demon/2026/12/07/%E6%88%91%E7%9A%84%E6%96%B0%E6%96%87%E7%AB%A0/">分包加载：import 和 import()，import()和defineAsyncComp</a>
           </li>
         
           <li>
